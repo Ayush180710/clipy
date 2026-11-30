@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { joinUrl, ProviderError, requestJson, sleep } from "./http.js";
 import { groupWordsIntoSegments, toTimeline } from "../chunking.js";
 import { speakerField, uploadProgress, type AudioInput, type EngineOutput } from "./common.js";
+import { languageCode } from "./language.js";
 
 export const ASSEMBLYAI_BASE_URL = "https://api.assemblyai.com";
 
@@ -104,7 +105,7 @@ export async function transcribeAssemblyAI(
   report(1);
   return {
     segments: toTimeline(segments, input.info.durationSec),
-    language: job.language_code ?? undefined,
+    language: languageCode(job.language_code),
     engine: `assemblyai${config.model ? `:${config.model}` : ""}`,
     gaps: [],
   };
