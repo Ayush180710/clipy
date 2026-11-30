@@ -56,7 +56,7 @@ describe("openai-compatible", () => {
       { startMs: 500, endMs: 1250, text: "hello world." },
       { startMs: 1500, endMs: 2000, text: "second" },
     ]);
-    expect(r.language).toBe("english");
+    expect(r.language).toBe("en");
     expect(r.engine).toBe("openai-compatible:whisper-1");
     expect(input.progress.at(-1)).toBe(1);
 
@@ -72,6 +72,23 @@ describe("openai-compatible", () => {
     expect(file.name).toBe("audio.wav");
     expect(file.type).toBe("audio/wav");
     expect(file.size).toBe(44 + 3 * 32000);
+  });
+
+  it.each([
+    ["chinese", "zh"],
+    ["English", "en"],
+    ["haitian creole", "ht"],
+    ["cantonese", "yue"],
+  ])("reports the Whisper language name %j as the code %j", async (name, code) => {
+    server = await fakeServer((_req, res) => json(res, { language: name, segments: [{ start: 0, end: 1, text: "x" }] }));
+    const r = await transcribeOpenAICompatible(await audioInput(2), { baseUrl: server.url, apiKey: KEY, model: "m" });
+    expect(r.language).toBe(code);
+  });
+
+  it("leaves the language out when the name is not one it knows", async () => {
+    server = await fakeServer((_req, res) => json(res, { language: "klingon", segments: [{ start: 0, end: 1, text: "x" }] }));
+    const r = await transcribeOpenAICompatible(await audioInput(2), { baseUrl: server.url, apiKey: KEY, model: "m" });
+    expect(r.language).toBeUndefined();
   });
 
   it("splits audio over the upload limit at silences and offsets each piece", async () => {
@@ -354,7 +371,7 @@ describe("assemblyai", () => {
       { startMs: 100, endMs: 3500, text: "One two." },
       { startMs: 5000, endMs: 5400, text: "Three" },
     ]);
-    expect(r.language).toBe("en_us");
+    expect(r.language).toBe("en");
     expect(r.engine).toBe("assemblyai");
     const [upload, create] = server.requests;
     expect(upload.headers.authorization).toBe(KEY);
@@ -453,6 +470,16 @@ describe("assemblyai", () => {
 });
 
 describe("elevenlabs", () => {
+  it.each([
+    ["zho", "zh"],
+    ["yue", "yue"],
+    ["fil", "fil"],
+    [null, undefined],
+  ])("reports the language code %j as %j", async (given, code) => {
+    server = await fakeServer((_req, res) => json(res, { language_code: given, words: [{ text: "x", start: 0, end: 1, type: "word" }] }));
+    const r = await transcribeElevenLabs(await audioInput(2), { apiKey: KEY, baseUrl: server.url });
+    expect(r.language).toBe(code);
+  });
   it("posts multipart with xi-api-key and groups words, skipping spacing", async () => {
     server = await fakeServer((_req, res) =>
       json(res, {
@@ -472,7 +499,7 @@ describe("elevenlabs", () => {
       { startMs: 100, endMs: 3200, text: "Good morning." },
       { startMs: 5000, endMs: 5500, text: "Again" },
     ]);
-    expect(r.language).toBe("eng");
+    expect(r.language).toBe("en");
     expect(r.engine).toBe("elevenlabs:scribe_v2");
     const [req] = server.requests;
     expect(req.url).toBe("/v1/speech-to-text");
